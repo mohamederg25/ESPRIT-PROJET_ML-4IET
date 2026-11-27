@@ -15,6 +15,8 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static const int module4Offset = 4000000;
+  static const int seriesBase = 5000000;
+  static const int maxOccurrences = 16;
   static const int testNotificationId = 4999999;
   static const String channelIdVibre = 'rappels_emploi_vibre';
   static const String channelIdCalme = 'rappels_emploi_calme';
@@ -83,8 +85,12 @@ class NotificationService {
     );
   }
 
-  /// Calcule l'ID unique de notification du Module 4 (4 000 000 + idRappel)
-  int getNotificationId(int idRappel) => module4Offset + idRappel;
+  /// Première occurrence : 4 000 000 + idRappel.
+  /// Les semaines suivantes utilisent une plage séparée pour ne pas écraser un autre rappel.
+  int getNotificationId(int idRappel, [int occurrence = 0]) {
+    if (occurrence <= 0) return module4Offset + idRappel;
+    return seriesBase + idRappel * maxOccurrences + (occurrence - 1);
+  }
 
   /// Programme une notification locale
   Future<void> programmerNotification({
@@ -108,6 +114,59 @@ class NotificationService {
       corps: corps,
       dateDeclenchement: dateDeclenchement,
       enableVibration: enableVibration,
+    );
+  }
+
+  /// Programme chaque date future du rappel, puis oublie les anciennes alarmes.
+  Future<void> programmerSerie({
+    required int idRappel,
+    required String titre,
+    required String corps,
+    required List<DateTime> dates,
+    required bool avecVibration,
+  }) async {
+    await annulerNotification(idRappel);
+
+    final bool actif = await _reglagesRepo.getNotificationsActives();
+    if (!actif) return;
+
+    final bool vibrationGlobale = await _reglagesRepo.getVibrationActive();
+    final bool enableVibration = avecVibration && vibrationGlobale;
+    final maintenant = DateTime.now();
+    var index = 0;
+    for (final date in dates) {
+      if (index >= maxOccurrences) break;
+      if (!date.isAfter(maintenant)) continue;
+      await _zonedSchedule(
+        id: getNotificationId(idRappel, index),
+        titre: titre,
+        corps: corps,
+        dateDeclenchement: date,
+        enableVibration: enableVibration,
+      );
+      index++;
+    }
+  }
+
+  /// Affiche tout de suite le rappel dont l'heure vient d'être atteinte.
+  Future<void> afficherRappelDu({
+    required int idNotification,
+    required String titre,
+    required String corps,
+    required bool avecVibration,
+  }) async {
+    final bool notifications = await _reglagesRepo.getNotificationsActives();
+    final bool vibrationGlobale = await _reglagesRepo.getVibrationActive();
+    final bool vibrer = avecVibration && vibrationGlobale;
+    if (vibrer) {
+      await VibrationService.instance.vibrerNotification();
+    }
+    if (!notifications) return;
+    await _notificationsPlugin.show(
+      id: idNotification,
+      title: titre,
+      body: corps,
+      notificationDetails: _androidDetails(enableVibration: vibrer),
     );
   }
 
@@ -211,11 +270,13 @@ class NotificationService {
     );
   }
 
-  /// Annule une notification spécifique
+  /// Annule le rappel et toutes ses occurrences hebdomadaires.
   Future<void> annulerNotification(int idRappel) async {
-    await _notificationsPlugin.cancel(
-      id: getNotificationId(idRappel),
-    );
+    for (var occurrence = 0; occurrence < maxOccurrences; occurrence++) {
+      await _notificationsPlugin.cancel(
+        id: getNotificationId(idRappel, occurrence),
+      );
+    }
   }
 
   /// Annule toutes les notifications du plugin

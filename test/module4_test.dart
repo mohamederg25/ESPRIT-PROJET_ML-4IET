@@ -321,6 +321,38 @@ void main() {
         '2026-10-25 08:30:00',
       );
     });
+
+    test('ponctuel déjà passé -> aucune occurrence', () {
+      final dates = RappelController.calculerOccurrences(
+        dateDebut: '2026-10-26 08:30:00',
+        minutesAvant: 15,
+        maintenant: DateTime(2026, 10, 26, 8, 20),
+      );
+      expect(dates, isEmpty);
+    });
+
+    test('hebdomadaire -> une date par semaine jusqu\'à la fin', () {
+      final dates = RappelController.calculerOccurrences(
+        dateDebut: '2026-10-26 08:30:00',
+        minutesAvant: 15,
+        recurrence: 'HEBDOMADAIRE',
+        dateFinRecurrence: '2026-11-09 23:59:59',
+        maintenant: DateTime(2026, 10, 20),
+      );
+      expect(dates.length, 3);
+      expect(dates.first, DateTime(2026, 10, 26, 8, 15));
+      expect(dates.last, DateTime(2026, 11, 9, 8, 15));
+    });
+
+    test('hebdomadaire ignore les semaines déjà passées', () {
+      final dates = RappelController.calculerOccurrences(
+        dateDebut: '2026-10-26 08:30:00',
+        minutesAvant: 15,
+        recurrence: 'HEBDOMADAIRE',
+        maintenant: DateTime(2026, 11, 2, 9),
+      );
+      expect(dates.first, DateTime(2026, 11, 9, 8, 15));
+    });
   });
 }
 

@@ -1,11 +1,16 @@
 import '../entities/evenement.dart';
 import '../repositories/evenement_repository.dart';
+import 'rappel_controller.dart';
 
 class EvenementController {
   final EvenementRepository _repository;
+  final RappelController? _rappels;
 
-  EvenementController({EvenementRepository? repository})
-      : _repository = repository ?? EvenementRepository();
+  EvenementController({
+    EvenementRepository? repository,
+    RappelController? rappels,
+  })  : _repository = repository ?? EvenementRepository(),
+        _rappels = rappels ?? (repository == null ? RappelController() : null);
 
   /// Valide les champs obligatoires et règles de l'événement.
   /// Lance un ArgumentError si une règle bloquante est enfreinte.
@@ -109,26 +114,48 @@ class EvenementController {
     return true;
   }
 
-  Future<int> enregistrer(Evenement evenement) async {
+  Future<int> enregistrer(
+    Evenement evenement, {
+    bool creerRappel = false,
+    int minutesRappel = 15,
+    bool vibrationRappel = true,
+  }) async {
     valider(evenement);
     final String now = _formatDateTime(DateTime.now());
 
+    final int id;
+    final Evenement saved;
     if (evenement.idEvenement == null) {
       final toInsert = evenement.copyWith(
         dateCreation: now,
         dateModification: now,
       );
-      return await _repository.insert(toInsert);
+      id = await _repository.insert(toInsert);
+      saved = toInsert.copyWith(idEvenement: id);
     } else {
       final toUpdate = evenement.copyWith(
         dateModification: now,
       );
       await _repository.update(toUpdate);
-      return evenement.idEvenement!;
+      id = evenement.idEvenement!;
+      saved = toUpdate;
     }
+
+    if (_rappels != null) {
+      await _rappels.synchroniserAvecEvenement(
+        saved,
+        creerSiAucun: creerRappel && evenement.idEvenement == null,
+        minutesParDefaut: minutesRappel,
+        avecVibration: vibrationRappel,
+      );
+    }
+    return id;
   }
 
   Future<void> supprimer(int idEvenement) async {
+    if (_rappels != null) {
+      await _rappels.supprimerByEvenement(idEvenement);
+    }
     await _repository.delete(idEvenement);
   }
 

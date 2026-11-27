@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'constants/app_colors.dart';
 import 'controllers/rappel_controller.dart';
 import 'services/notification_service.dart';
+import 'services/rappel_surveillance.dart';
 import 'views/pages/emploi_du_temps_page.dart';
 import 'views/pages/emploi_editeur_page.dart';
 import 'views/pages/emploi_detail_page.dart';
@@ -21,6 +22,7 @@ void main() async {
   } catch (_) {
     // Si la base n'a pas encore de tables au premier lancement
   }
+  RappelSurveillance.instance.demarrer();
 
   runApp(const StudyLifeApp());
 }

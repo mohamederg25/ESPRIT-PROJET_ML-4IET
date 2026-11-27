@@ -24,11 +24,13 @@ class _EmploiDuTempsPageState extends State<EmploiDuTempsPage> {
 
   DateTime _selectedDate = DateTime.now();
   String _modeAffichage = 'JOUR'; // 'JOUR' ou 'SEMAINE'
-  late Future<List<Evenement>> _futureEvents;
+  late Future<List<Evenement>> _futureEvents =
+      _planningController.getEvenementsDuJour(DateTime.now());
 
   @override
   void initState() {
     super.initState();
+    _chargerEvenements();
     _initSettingsAndLoad();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _demanderNotificationsPuisReprogrammer();

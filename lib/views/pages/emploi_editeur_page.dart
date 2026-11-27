@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../controllers/evenement_controller.dart';
 import '../../entities/evenement.dart';
+import '../../repositories/reglages_emploi_repository.dart';
 
 class EmploiEditeurPage extends StatefulWidget {
   final int? idEvenement;
@@ -39,6 +40,10 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
   String _couleur = '#08979D';
   String _recurrence = 'AUCUNE';
   DateTime? _dateFinRecurrence;
+  bool _rappelActif = true;
+  int _minutesRappel = 15;
+  bool _vibrationRappel = true;
+  String? _dateCreation;
 
   bool _isLoading = false;
   bool _isEditing = false;
@@ -63,11 +68,25 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
   @override
   void initState() {
     super.initState();
+    _chargerReglages();
     if (widget.idEvenement != null) {
       _isEditing = true;
       _idEvenement = widget.idEvenement;
       _chargerEvenement();
     }
+  }
+
+  Future<void> _chargerReglages() async {
+    final reglages = ReglagesEmploiRepository();
+    final minutes = await reglages.getRappelDefautMinutes();
+    final vibration = await reglages.getVibrationActive();
+    final notifications = await reglages.getNotificationsActives();
+    if (!mounted) return;
+    setState(() {
+      _minutesRappel = minutes;
+      _vibrationRappel = vibration;
+      _rappelActif = notifications;
+    });
   }
 
   Future<void> _chargerEvenement() async {
@@ -81,6 +100,7 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
         _descCtrl.text = ev.description ?? '';
         _dateDebut = DateTime.parse(ev.dateDebut);
         _dateFin = DateTime.parse(ev.dateFin);
+        _dateCreation = ev.dateCreation;
         _couleur = ev.couleur;
         _recurrence = ev.recurrence;
         _type = ev.typeEvenement;
@@ -183,7 +203,7 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
         dateFinRecurrence: _recurrence == 'HEBDOMADAIRE' && _dateFinRecurrence != null
             ? _fmt(_dateFinRecurrence!)
             : null,
-        dateCreation: _fmt(DateTime.now()),
+        dateCreation: _dateCreation ?? _fmt(DateTime.now()),
         dateModification: _fmt(DateTime.now()),
       );
 
@@ -197,7 +217,12 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
         }
       }
 
-      await _controller.enregistrer(ev);
+      await _controller.enregistrer(
+        ev,
+        creerRappel: !_isEditing && _rappelActif,
+        minutesRappel: _minutesRappel,
+        vibrationRappel: _vibrationRappel,
+      );
       if (mounted) Navigator.pop(context, true);
     } on ArgumentError catch (e) {
       _showError(e.message.toString());
@@ -453,6 +478,39 @@ class _EmploiEditeurPageState extends State<EmploiEditeurPage> {
                     ),
                   ],
                   const SizedBox(height: 20),
+
+                  if (!_isEditing) ...[
+                    _SectionTitle(label: 'Rappel'),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Me prévenir avant le début'),
+                      subtitle: Text(
+                        _rappelActif
+                            ? 'Notification et vibration $_minutesRappel min avant'
+                            : 'Aucun rappel pour ce nouvel événement',
+                      ),
+                      value: _rappelActif,
+                      onChanged: (val) => setState(() => _rappelActif = val),
+                    ),
+                    if (_rappelActif)
+                      DropdownButton<int>(
+                        value: _minutesRappel,
+                        isExpanded: true,
+                        items: const [
+                          DropdownMenuItem(value: 5, child: Text('5 minutes avant')),
+                          DropdownMenuItem(value: 10, child: Text('10 minutes avant')),
+                          DropdownMenuItem(value: 15, child: Text('15 minutes avant')),
+                          DropdownMenuItem(value: 30, child: Text('30 minutes avant')),
+                          DropdownMenuItem(value: 60, child: Text('1 heure avant')),
+                          DropdownMenuItem(value: 1440, child: Text('1 jour avant')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _minutesRappel = val);
+                        },
+                      ),
+                    const SizedBox(height: 20),
+                  ],
 
                   _SectionTitle(label: 'Couleur'),
                   const SizedBox(height: 10),

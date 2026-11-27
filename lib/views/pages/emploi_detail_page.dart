@@ -81,6 +81,11 @@ class _EmploiDetailPageState extends State<EmploiDetailPage> {
               estActif: true,
             ),
             dateDebutEvenement: ev.dateDebut,
+            titreEvenement: ev.titre,
+            recurrence: ev.recurrence,
+            dateFinRecurrence: ev.dateFinRecurrence,
+            corpsEvenement:
+                '${ev.titre}${ev.salle != null && ev.salle!.isNotEmpty ? ' en salle ${ev.salle}' : ''} commence dans $minutes minutes.',
           );
           if (mounted) _reload();
         },
