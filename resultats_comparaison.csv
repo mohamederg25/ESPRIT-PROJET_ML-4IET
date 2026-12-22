@@ -1,0 +1,6 @@
+Méthode,Accuracy (%)
+IANN article (1 split),98.8
+IANN article (10-fold annoncé),98.7
+"ANN 15 reproduit (30 runs, moyenne)",95.81395348837209
+ANN 15 reproduit (10-fold),96.49122807017544
+Vote SVM + ANN bag + RF + KNN (10-fold répété),98.24253075571178
