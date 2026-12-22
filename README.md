@@ -12,7 +12,7 @@ Dataset: Breast Cancer Wisconsin (Diagnostic), `wdbc.data` (569 samples, 30 feat
 | --------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `rapport.md`                | Rapport (FR) : problématique, données, et méthode de Taguchi                                             |
 | `MACHINEL.ipynb`            | Exploratory data analysis (EDA)                                                                          |
-| `IANN_optimisation.ipynb`   | Parties 1 à 3 : données, réseau de neurones, méthode de Taguchi                                         |
+| `IANN_optimisation.ipynb`   | Parties 1 à 4 : données, ANN, méthode de Taguchi, SVM et KNN                                             |
 | `wdbc.data`, `wdbc.names`   | Dataset and its description                                                                              |
 | `resultats_comparaison.csv` | Final comparison table                                                                                   |
 
@@ -91,3 +91,15 @@ Dans `IANN_optimisation.ipynb`, sections 3.1 à 3.6 :
 | 3.6 Synthèse | Réglage conservé pour la suite | `TAGUCHI_NEURONES`, `TAGUCHI_ACTIVATION`, `TAGUCHI_LR`, `TAGUCHI_ALPHA`, `ann_taguchi` |
 
 À retenir : Taguchi retrouve le niveau de l'article avec 45 entraînements au lieu de 66 ; 10 et 15 neurones sont équivalents en accuracy sur la validation.
+
+## Partie 4 — Autres modèles : SVM et KNN (Zied)
+
+Dans `IANN_optimisation.ipynb`, sections 4.1 à 4.3 (sur les mêmes splits standardisés `70/15/15`) :
+
+| Étape | Ce qui est fait | Résultat |
+| --- | --- | --- |
+| 4.1 SVM | Grid search `linear` (`C`) et `rbf` (`C`, `gamma`) | Meilleur : `linear`, `C=0.1` → Val **97,65 %**, Test **98,84 %** (F1 `98,41 %`, Recall `96,88 %`) |
+| 4.2 KNN | Grid search `k` (1 à 30), `weights` (`uniform`/`distance`), `metric` (`euclidean`/`manhattan`) | Meilleur : `k=3`, `uniform`, `euclidean` → Val **96,47 %**, Test **95,35 %** (F1 `93,33 %`, Recall `87,50 %`) |
+| 4.3 Synthèse | Tableau comparatif exporté pour la partie 5 | `best_svm`, `best_knn`, `resultats_svm_knn` |
+
+À retenir : le SVM linéaire (`C=0.1`) atteint **98,84 %** en test (1 seul faux négatif sur 32 cas malins, 0 faux positif), surpassant KNN (`95,35 %`, 4 faux négatifs).

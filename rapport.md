@@ -244,3 +244,46 @@ Le réglage Taguchi et le réglage de l'article ont la même accuracy et le mêm
 Taguchi ne bat pas l'article sur WDBC. Il retrouve le même niveau d'accuracy avec moins d'essais, et il montre que le learning rate 0,001 et la sigmoïde sont les choix robustes. Entre 10 et 15 neurones, l'accuracy ne change pas : 15 reste défendable si l'on départage par l'AUC, 10 si l'on préfère le réseau le plus petit.
 
 Le réglage retenu par cette partie est conservé pour l'évaluation finale. Limite : la validation ne contient que 85 patientes, donc une erreur déplace l'accuracy d'environ 1,2 point. La partie 5 devra confirmer ces réglages sur le test, sans les modifier.
+
+---
+
+## 4. Autres modèles : SVM et KNN (Zied)
+
+### 4.1 Rôle de cette partie
+
+Pour situer les performances de l'ANN (partie 2) et de son optimisation par Taguchi (partie 3), nous évaluons deux classifieurs classiques sur les **mêmes données standardisées** (`X_train_scaled`, `X_val_scaled`, `X_test_scaled`, découpage stratifié 70/15/15 avec `SEED = 42`) : **SVM** et **KNN**.
+
+### 4.2 Support Vector Machine (SVM)
+
+Le SVM recherche l'hyperplan séparateur à marge maximale. Nous balayons :
+- **Noyau `linear`** : $C \in \{0{,}01;\ 0{,}1;\ 1;\ 10;\ 100\}$ ;
+- **Noyau `rbf`** : $C \in \{0{,}1;\ 1;\ 10;\ 100\}$ et $\gamma \in \{\text{scale},\ \text{auto},\ 0{,}01;\ 0{,}001\}$.
+
+**Meilleure configuration retenue sur la validation :** `kernel="linear"`, `C=0.1`.
+
+| Jeu | Accuracy | F1-score | Recall (malin) | Matrice de confusion |
+| --- | ---: | ---: | ---: | --- |
+| Validation (85) | 97,65 % | 96,77 % | 93,75 % | — |
+| Test (86) | **98,84 %** | **98,41 %** | **96,88 %** | `[[54, 0], [1, 31]]` |
+
+Le SVM linéaire ne commet **aucun faux positif** (54/54 bénins bien classés) et **1 seul faux négatif** sur 32 cas malins en test.
+
+### 4.3 K-Nearest Neighbors (KNN)
+
+Le classifieur KNN attribue la classe majoritaire des $k$ plus proches voisins dans l'espace standardisé. Nous balayons $k \in \{1, \dots, 30\}$, `weights` $\in \{\text{uniform}, \text{distance}\}$ et `metric` $\in \{\text{euclidean}, \text{manhattan}\}$.
+
+**Meilleure configuration retenue sur la validation :** `k=3`, `weights="uniform"`, `metric="euclidean"`.
+
+| Jeu | Accuracy | F1-score | Recall (malin) | Matrice de confusion |
+| --- | ---: | ---: | ---: | --- |
+| Validation (85) | 96,47 % | 95,08 % | 90,62 % | — |
+| Test (86) | **95,35 %** | **93,33 %** | **87,50 %** | `[[54, 0], [4, 28]]` |
+
+### 4.4 Synthèse SVM et KNN
+
+| Modèle | Val Accuracy | Test Accuracy | Test F1 | Test Recall |
+| --- | ---: | ---: | ---: | ---: |
+| `SVM (linear, C=0.1)` | 97,65 % | **98,84 %** | **98,41 %** | **96,88 %** |
+| `KNN (k=3, uniform, euclidean)` | 96,47 % | 95,35 % | 93,33 % | 87,50 % |
+
+Le SVM linéaire surpasse nettement KNN sur ce jeu de données (en particulier sur le recall malin : 96,88 % contre 87,50 %), confirmant qu'après standardisation des 30 variables, les classes sont très bien séparées linéairement. Les objets `best_svm`, `best_knn` et `resultats_svm_knn` sont prêts pour la suite de la partie 4 (Random Forest et XGBoost) et la comparaison finale en partie 5.
