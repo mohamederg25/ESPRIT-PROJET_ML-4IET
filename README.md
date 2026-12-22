@@ -61,16 +61,3 @@ accuracy 98.24%, sensitivity 97.17%, specificity 98.88%, F1 97.63%, AUC 99.47%.
 - The optimized ensemble gets 98.45% ± 1.47%, about 2 points above the reproduced ANN. This is the best stable result in this work.
 - Limit: the model is chosen on the same repeated CV. For a fully independent estimate, use nested CV or an external test set.
 
-## Data science skills
-
-Found with `npx skills find`, not installed:
-
-- `affaan-m/ecc@mle-workflow` (10.5K installs) — ML engineering workflow: https://skills.sh/affaan-m/ecc/mle-workflow
-- `affaan-m/ecc@ml-adoption-playbook` (8K installs) — ML adoption workflow: https://skills.sh/affaan-m/ecc/ml-adoption-playbook
-- `davila7/claude-code-templates@senior-data-scientist` (3.2K installs) — data science workflow: https://skills.sh/davila7/claude-code-templates/senior-data-scientist
-- `k-dense-ai/scientific-agent-skills@pytorch-lightning` (2.5K installs) — PyTorch training: https://skills.sh/k-dense-ai/scientific-agent-skills/pytorch-lightning
-
-Install one with:
-```bash
-npx skills add affaan-m/ecc@mle-workflow -g -y
-```
