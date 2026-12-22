@@ -182,3 +182,65 @@ Pipeline appliqué de façon identique dans `IANN_optimisation.ipynb` :
 ### 2.6 Conclusion de la préparation
 
 Le jeu WDBC est **propre, complet et exploitable sans imputation** : 569 observations, 30 variables réelles, aucune valeur manquante ni doublon, déséquilibre modéré (62,74 % / 37,26 %). L'EDA met en évidence des échelles très hétérogènes et des associations fortes avec le diagnostic, ce qui impose une **standardisation dans un pipeline** et des **découpages stratifiés**. Ces choix garantissent une évaluation sans fuite, condition indispensable pour juger honnêtement l'écart entre le 98,8 % annoncé par l'article et la performance réellement reproductible.
+
+---
+
+## 3. La méthode de Taguchi
+
+### 3.1 Rôle de cette partie
+
+L'article affirme avoir choisi le nombre de neurones cachés par la méthode de Taguchi. La partie 2 a déjà réglé le réseau par grid search (66 combinaisons). Cette partie vérifie deux points : le tableau publié par l'article est-il vraiment un plan de Taguchi, et un vrai plan orthogonal permet-il de retrouver un réglage équivalent avec moins d'essais ?
+
+Le jeu de test n'est pas utilisé. Tous les scores de cette partie sont des scores de validation, sur les mêmes matrices que la partie 2.
+
+### 3.2 Ce que Taguchi apporte, et ce que l'article a fait
+
+Un plan de Taguchi teste un **tableau orthogonal** : chaque niveau de chaque facteur apparaît le même nombre de fois. On ne retient pas seulement le meilleur essai. On calcule l'**effet principal** de chaque facteur, c'est-à-dire le score moyen de chacun de ses niveaux, puis on assemble les meilleurs niveaux. Cette combinaison est ensuite vérifiée par un essai de confirmation.
+
+Pour mesurer la robustesse, chaque essai est répété avec 5 graines d'initialisation (42, 7, 13, 21, 99). Le critère est le rapport signal/bruit « plus grand = mieux » calculé sur l'accuracy de validation.
+
+Le tableau $L_{21}(2^{20})$ de l'article ne correspond pas à ce protocole. Il comporte 20 colonnes pour un seul facteur annoncé, chaque ligne n'active qu'une colonne, et les résultats publiés sont un balayage de 10 à 20 neurones sur 4 découpages. L'article a donc cherché un seul hyperparamètre de façon exhaustive, sans plan orthogonal.
+
+### 3.3 Plan L9 utilisé
+
+Quatre facteurs sont réglés, chacun à 3 niveaux :
+
+| Facteur | Niveau 1 | Niveau 2 | Niveau 3 |
+| --- | --- | --- | --- |
+| Neurones cachés | 10 | 15 | 20 |
+| Activation | sigmoïde | relu | tanh |
+| Learning rate | 0,001 | 0,005 | 0,01 |
+| Alpha (L2) | 0,0001 | 0,001 | 0,01 |
+
+Le tableau **L9(3^4)** demande 9 essais, contre 81 combinaisons pour un plan complet. Chaque niveau apparaît exactement 3 fois. Les 9 essais, répétés 5 fois, représentent 45 entraînements, contre 66 pour le grid search de la partie 2.
+
+### 3.4 Résultats
+
+Les accuracies moyennes de validation des 9 essais vont d'environ 95,8 % à 97,7 %. Le meilleur essai est le premier : 10 neurones, sigmoïde, learning rate 0,001, alpha 0,0001, avec **97,65 %** et un écart-type nul sur les 5 graines.
+
+Les effets principaux donnent le même classement :
+
+| Facteur | Niveau retenu | Lecture |
+| --- | --- | --- |
+| Learning rate | 0,001 | facteur le plus influent |
+| Activation | sigmoïde | deuxième facteur |
+| Neurones | 10 | écart faible avec 15 et 20 |
+| Alpha | 0,0001 | facteur le moins influent |
+
+La combinaison des meilleurs niveaux est donc **10 neurones, sigmoïde, learning rate 0,001, alpha 0,0001**. Elle coïncide avec le meilleur essai du plan.
+
+### 3.5 Confirmation
+
+| Réglage | Accuracy moyenne | Recall moyen | AUC moyenne |
+| --- | --- | --- | --- |
+| Taguchi : 10 neurones, sigmoïde, 0,001 | 97,65 % | 93,75 % | 0,9968 |
+| Article / grid search : 15 neurones, sigmoïde, 0,001 | 97,65 % | 93,75 % | 0,9971 |
+| Pire essai L9 | 95,76 % | 88,75 % | 0,9936 |
+
+Le réglage Taguchi et le réglage de l'article ont la même accuracy et le même recall sur la validation. L'AUC de l'article est très légèrement supérieure. Le pire essai du plan est à la fois moins précis et moins stable.
+
+### 3.6 Conclusion de la partie Taguchi
+
+Taguchi ne bat pas l'article sur WDBC. Il retrouve le même niveau d'accuracy avec moins d'essais, et il montre que le learning rate 0,001 et la sigmoïde sont les choix robustes. Entre 10 et 15 neurones, l'accuracy ne change pas : 15 reste défendable si l'on départage par l'AUC, 10 si l'on préfère le réseau le plus petit.
+
+Le réglage retenu par cette partie est conservé pour l'évaluation finale. Limite : la validation ne contient que 85 patientes, donc une erreur déplace l'accuracy d'environ 1,2 point. La partie 5 devra confirmer ces réglages sur le test, sans les modifier.

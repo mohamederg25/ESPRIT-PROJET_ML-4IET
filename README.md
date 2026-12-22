@@ -10,9 +10,9 @@ Dataset: Breast Cancer Wisconsin (Diagnostic), `wdbc.data` (569 samples, 30 feat
 
 | File                        | Content                                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `rapport.md`                | Rapport (FR) : Problématique & article, Données et préparation                                           |
+| `rapport.md`                | Rapport (FR) : problématique, données, et méthode de Taguchi                                             |
 | `MACHINEL.ipynb`            | Exploratory data analysis (EDA)                                                                          |
-| `IANN_optimisation.ipynb`   | Part 1 — Problématique, article, données et préparation (executed: audit, EDA, pipeline without leakage) |
+| `IANN_optimisation.ipynb`   | Parties 1 à 3 : données, réseau de neurones, méthode de Taguchi                                         |
 | `wdbc.data`, `wdbc.names`   | Dataset and its description                                                                              |
 | `resultats_comparaison.csv` | Final comparison table                                                                                   |
 
@@ -76,3 +76,18 @@ Dans `IANN_optimisation.ipynb`, sections 2.1 à 2.7 :
 | 2.7 Synthèse               | Réglage retenu pour la suite                             | `ANN_NEURONES`, `ANN_ACTIVATION`, `ANN_LR`, `ann` |
 
 À retenir : le grid search retrouve le réglage de l'article ; le learning rate compte plus que le nombre de neurones.
+
+## Partie 3 — Méthode de Taguchi (Ramez)
+
+Dans `IANN_optimisation.ipynb`, sections 3.1 à 3.6 :
+
+| Étape | Ce qui est fait | Résultat |
+| --- | --- | --- |
+| 3.1 Principe | Plan orthogonal, effets principaux, rapport S/N | Le tableau de l'article n'est pas un plan de Taguchi |
+| 3.2 Plan L9 | 4 facteurs × 3 niveaux | 9 essais au lieu de 81 |
+| 3.3 Essais | Chaque essai répété sur 5 graines, score de validation | Meilleur essai : 97,65 % |
+| 3.4 Effets principaux | Moyenne du S/N par niveau | 10 neurones, sigmoïde, learning rate 0,001, alpha 0,0001 |
+| 3.5 Confirmation | Taguchi vs article vs pire essai L9 | Même accuracy que l'article (97,65 %), AUC 0,9968 contre 0,9971 |
+| 3.6 Synthèse | Réglage conservé pour la suite | `TAGUCHI_NEURONES`, `TAGUCHI_ACTIVATION`, `TAGUCHI_LR`, `TAGUCHI_ALPHA`, `ann_taguchi` |
+
+À retenir : Taguchi retrouve le niveau de l'article avec 45 entraînements au lieu de 66 ; 10 et 15 neurones sont équivalents en accuracy sur la validation.
