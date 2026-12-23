@@ -1,6 +1,8 @@
-# Rapport — Classification du cancer du sein (WDBC)
+# Rapport — Classification du cancer du sein par ANN et méthode de Taguchi (WDBC)
 
-## 1. Problématique & article
+**Projet Machine Learning — Classification supervisée**
+
+## 1. Problématique, article, données et préparation
 
 ### 1.1 Contexte et problème
 
@@ -10,80 +12,42 @@ L'enjeu n'est pas seulement d'atteindre un score élevé, mais d'obtenir une **e
 
 ### 1.2 Article de référence
 
-> Md Akizur Rahman, Ravie Chandren Muniyandi, Dheeb Albashish, Md Mokhlesur Rahman, Opeyemi Lateef Usman. *Artificial neural network with Taguchi method for robust classification model to improve classification accuracy of breast cancer.* PeerJ Computer Science, 7:e344, 2021. DOI : 10.7717/peerj-cs.344 — PMCID : PMC7924699.
+Rahman, M. A., Muniyandi, R. C., Albashish, D., Rahman, M. M., & Usman, O. L. (2021). *Artificial neural network with Taguchi method for robust classification model to improve classification accuracy of breast cancer*. PeerJ Computer Science, 7:e344. DOI : 10.7717/peerj-cs.344.
 
-**Données utilisées par l'article :** Breast Cancer Wisconsin (Diagnostic), WDBC, UCI Machine Learning Repository — 569 échantillons, 30 variables explicatives réelles, 2 classes (357 bénins, 212 malins), aucune valeur manquante.
+Les auteurs utilisent le même jeu WDBC pour construire un réseau de neurones avec une seule couche cachée. Ils examinent le choix du nombre de neurones à l'aide de la méthode de Taguchi, sur plusieurs proportions de découpage, puis retiennent 15 neurones. Ils rapportent une accuracy de **98,8 %** et comparent leur modèle à plusieurs classifieurs issus de la littérature.
 
-**Méthode proposée par l'article :**
-
-| Étape | Choix de l'article |
-| --- | --- |
-| Modèle | Réseau de neurones (ANN) à 1 couche cachée, activation sigmoïde, sortie softmax (`patternnet` sous MATLAB) |
-| Choix de l'architecture | Méthode Taguchi : balayage de 10 à 20 neurones cachés sur 4 partitions (50/25/25, 60/20/20, 70/15/15, 80/10/10) ; 15 neurones retenus |
-| Partition finale | 70 % apprentissage / 15 % validation / 15 % test |
-| Protocole d'évaluation | 30 exécutions sur le même découpage, puis validation croisée 10-fold |
-| Résultats annoncés | **98,80 %** d'accuracy (30 runs) et **98,7 %** (10-fold CV) |
-| Comparaison | 7 classifieurs existants (KNN, Naive Bayes, SVM, etc.) avec des scores repris de la littérature |
-
-**Ce que l'article démontre :** l'article illustre l'intérêt de choisir le nombre de neurones cachés d'un ANN par un plan d'expériences (Taguchi) plutôt qu'au hasard, et rapporte une accuracy record de 98,8 % sur WDBC.
-
-**Limites et points à vérifier (à l'origine de notre démarche) :**
-
-1. **Résultat dépendant d'un découpage unique.** Le 98,8 % est la moyenne de 30 runs sur *un seul* découpage 70/15/15, choisi après le balayage Taguchi. Un découpage favorable peut surestimer la performance de généralisation ; la validation croisée 10-fold annoncée n'est pas détaillée (plis, moyenne, écart-type).
-2. **Prétraitement non documenté.** Les échelles des variables diffèrent de plusieurs ordres de grandeur (`area_mean` : 143,5 à 2 501 ; `smoothness_mean` : 0,05 à 0,16). L'article ne décrit ni standardisation, ni gestion de la fuite de données, ce qui rend la reproduction incertaine.
-3. **Choix de modèle optimiste.** Nombre de neurones et partition sont sélectionnés sur les mêmes données que celles servant à l'évaluation, sans validation imbriquée ni intervalle de confiance.
-4. **Comparaison avec d'autres classifieurs peu équitable.** Les scores des 7 méthodes de comparaison proviennent d'articles antérieurs, avec des protocoles et des prétraitements différents ; ils ne sont pas réévalués sur le même découpage.
-5. **Métrique unique.** L'article met en avant l'accuracy, sans sensibilité, spécificité, F1 ni AUC, alors que la détection des cas malins (sensibilité) est prioritaire cliniquement.
-6. **Terminologie et cadre.** L'article parle de tumeurs « normales » là où le dataset distingue bénin/malin, et l'évaluation reste une validation interne sur données académiques, sans validation externe.
-
-### 1.3 Vérification préalable : un modèle simple suffit-il ?
-
-Avant de mobiliser un réseau de neurones, il faut vérifier qu'une règle simple ne résout pas le problème. L'EDA montre que les classes se séparent largement sur quelques variables (`concave_points_worst`, `perimeter_worst`, `radius_worst`, etc.) mais avec **un chevauchement partiel** : une règle fondée sur une seule variable (seuil sur `radius_mean` ou `perimeter_worst`) ne suffirait pas à obtenir une sensibilité et une spécificité élevées. Une régression logistique régularisée sur les 30 variables constitue donc le **baseline** naturel : simple, interprétable, et évalué avec le même protocole que l'ANN. L'ANN et l'ensemble optimisé ne seront retenus que s'ils apportent un gain stable par rapport à ce baseline.
-
-### 1.4 Question de recherche et hypothèses
-
-**Question principale :** le résultat de 98,8 % annoncé par l'article est-il reproductible avec un protocole d'évaluation rigoureux, et peut-on faire mieux de manière stable ?
-
-**Sous-questions :**
-
-- **Q1 (reproduction).** En reproduisant l'ANN à 15 neurones (1 couche cachée, sigmoïde, entropie croisée) avec standardisation sans fuite, quelle performance obtient-on sur 30 découpages 70/15/15 et en validation croisée 10-fold ?
-- **Q2 (stabilité).** Le nombre de neurones optimal est-il stable d'une graine/d'un découpage à l'autre ?
-- **Q3 (comparaison équitable).** À protocole identique (même validation croisée stratifiée), quels classifieurs classiques battent ou égalent l'ANN ?
-- **Q4 (optimisation).** Une sélection de modèles par validation croisée répétée et un ensemble (vote souple) améliorent-ils la performance et sa stabilité ?
-
-**Hypothèses :**
-
-- H1 : le 98,8 % de l'article correspond à un découpage favorable ; la moyenne sur plusieurs découpages et la validation croisée seront nettement inférieures (ordre de 95–97 %).
-- H2 : le nombre optimal de neurones cachés varie selon la graine ; 15 n'est pas un optimum robuste.
-- H3 : un modèle régularisé ou un ensemble (SVM + ANN baggé + Random Forest + KNN) obtient une performance supérieure et plus stable que l'ANN seul, sans fuite de données.
-
-### 1.5 Métriques et budget d'erreur
-
-| Métrique | Rôle | Cible / lecture |
+| Élément | Article de référence | Notre implémentation |
 | --- | --- | --- |
-| **Accuracy** | Comparaison directe avec l'article | métrique principale de comparaison, mais non suffisante |
-| **Sensibilité (rappel malin)** | Capacité à détecter les cancers | prioritaire : c'est la métrique des faux négatifs |
-| **Spécificité** | Capacité à reconnaître les cas bénins | limite les faux positifs et examens inutiles |
-| **F1-score** | Compromis précision/rappel sur la classe maligne | utile en cas de déséquilibre modéré |
-| **AUC** | Pouvoir de discrimination indépendant du seuil | évalue le classement des probabilités |
-| **Moyenne ± écart-type sur CV répétée** | Stabilité de l'estimation | conditionne le choix du modèle final |
+| Données | WDBC | WDBC, 569 observations |
+| Réseau | ANN sous MATLAB, une couche cachée | MLPClassifier, Python, une couche cachée |
+| Architecture de référence | 15 neurones cachés | 30 entrées, 15 neurones cachés, une sortie binaire |
+| Optimisation | Choix du nombre de neurones | Plan orthogonal L9 à quatre facteurs, cinq graines par essai |
+| Évaluation | Accuracy rapportée de 98,8 %, métriques complémentaires et ROC | Test commun de 86 observations, six modèles, accuracy, précision, rappel, spécificité, F1 et AUC |
 
-**Budget d'erreur et comportement en cas de doute :** sur les 212 cas malins du dataset, un taux de sensibilité de 97 % correspond à environ 6 cancers manqués en validation croisée ; c'est le coût à minimiser en priorité. Le modèle ne doit donc pas être présenté comme un diagnostic autonome : en cas de probabilité intermédiaire ou de sortie incertaine, la règle de repli est **la revue systématique par un praticien** (et non une décision automatique). Toute mise en production réelle exigerait une validation externe, une calibration des probabilités et un seuil de décision choisi avec les cliniciens.
+Le résultat de l'article constitue un benchmark scientifique, mais ce n'est pas une garantie de performance sur un nouveau découpage. Le prétraitement, les choix de paramètres et la stratégie d'évaluation doivent être explicités pour permettre la reproduction. La comparaison avec des scores issus d'autres travaux n'est pas nécessairement équitable lorsque les protocoles diffèrent. Nous adoptons donc un test commun, tout en reconnaissant que mesurer la robustesse sur plusieurs partitions indépendantes serait une étape supplémentaire.
 
-### 1.6 Démarche retenue et contributions
+### 1.3 Question de recherche et hypothèses
 
-1. **Reproduction de l'article en Python** (scikit-learn `MLPClassifier`, même famille de modèle : 1 couche cachée, activation logistique, solveur `lbfgs`, entropie croisée), avec standardisation dans un pipeline.
-2. **Taguchi rejoué avec 5 graines par nombre de neurones** (10 à 20) sur les 4 partitions, pour mesurer la stabilité du choix.
-3. **30 découpages 70/15/15 aléatoires stratifiés** (au lieu d'un seul) : moyenne, écart-type, min, max.
-4. **Validation croisée stratifiée 10-fold** pour l'ANN 15 neurones et pour les classifieurs classiques, tous évalués sur **le même découpage** avec les mêmes métriques (confusion, sensibilité, spécificité, F1, AUC).
-5. **Optimisation** : sélection parmi 31 candidats par **10-fold stratifié répété 5 fois** (50 scores par modèle), incluant SVM, KNN, ANN régularisé/baggé, forêts, boosting, sélection de variables et ensembles par vote.
-6. **Modèle final** : ensemble par vote souple (SVM C=3 + ANN baggé 16 neurones tanh + Random Forest 500 + KNN 7), dont les performances sont comparées à celles de l'article avec les limites du protocole clairement énoncées (sélection et évaluation sur la même CV répétée ; une estimation totalement indépendante nécessiterait une validation imbriquée ou un jeu de test externe).
+**Problématique :** comment l'optimisation d'un réseau de neurones par la méthode de Taguchi permet-elle d'améliorer ou de simplifier la classification des tumeurs du sein sur WDBC, et comment ses performances se comparent-elles à celles d'autres modèles ?
 
----
+- H1 : un ANN à 15 neurones peut obtenir une bonne discrimination sur les données WDBC standardisées.
+- H2 : un plan Taguchi L9 peut trouver une configuration de performance comparable avec un réseau plus compact et un nombre limité de configurations expérimentales.
+- H3 : des classifieurs classiques (SVM, KNN, Random Forest et XGBoost) peuvent égaler ou dépasser l'ANN ; cette hypothèse est à vérifier empiriquement.
 
-## 2. Données et préparation
+Une règle qui prédit toujours la classe majoritaire bénigne atteint déjà 357/569 = 62,74 % d'accuracy mais ne détecte aucun cas malin. De plus, les distributions de certaines variables se chevauchent : une seule mesure ne suffit pas à séparer parfaitement les classes. Ces observations motivent une classification multivariée et une évaluation allant au-delà de l'accuracy.
 
-### 2.1 Source et nature des données
+### 1.4 Démarche expérimentale
+
+1. Explorer et préparer les données WDBC.
+2. Construire l'ANN de référence et régler ses hyperparamètres sur la validation.
+3. Appliquer le plan Taguchi L9 et confirmer les paramètres retenus.
+4. Construire quatre autres modèles : SVM, KNN, Random Forest et XGBoost.
+5. Comparer les six modèles sur la même partition test et discuter les résultats de l'article.
+
+Le rappel de la classe maligne est particulièrement important dans ce contexte, car un faux négatif correspond à un cas malin classé bénin. Ce travail constitue une étude académique et non un système de diagnostic médical validé.
+
+
+### 1.5 Source et nature des données
 
 - **Jeu de données :** Breast Cancer Wisconsin (Diagnostic), WDBC, UCI Machine Learning Repository.
 - **Créateurs :** W. H. Wolberg, W. N. Street, O. L. Mangasarian (University of Wisconsin, 1995).
@@ -91,7 +55,7 @@ Avant de mobiliser un réseau de neurones, il faut vérifier qu'une règle simpl
 - **Unité d'observation :** une masse mammaire d'une patiente, décrite par 30 variables calculées à partir d'une image numérisée de ponction à l'aiguille fine (FNA). Il n'y a pas de dimension temporelle ni de mesures répétées par patiente exploitées ici.
 - **Valeurs :** toutes réelles, arrondies à 4 chiffres significatifs dans le fichier.
 
-### 2.2 Schéma du fichier et contrat de données
+### 1.6 Schéma du fichier et contrat de données
 
 Le fichier `wdbc.data` contient **569 lignes et 32 colonnes** sans ligne d'en-tête :
 
@@ -120,9 +84,9 @@ Les 30 variables explicatives croisent **10 caractéristiques morphologiques** a
 - **Contrat d'entrée du modèle :** matrice `X` de forme `(n, 30)`, flottants, sans valeurs manquantes ; vecteur `y` de forme `(n,)` dans `{0, 1}` ; `id` jamais transmis au modèle.
 - **Politique en cas de valeur manquante (si le fichier était mis à jour) :** aucune valeur manquante n'existe aujourd'hui ; en cas d'ajout futur, l'imputation (médiane + indicateur) devrait être apprise **dans le pipeline**, sur le pli d'entraînement uniquement. Un schéma ou type invalide doit faire échouer le chargement plutôt que produire une prédiction silencieuse.
 
-### 2.3 Audit de qualité des données
+### 1.7 Audit de qualité des données
 
-Résultats vérifiés dans `MACHINEL.ipynb` (cellules exécutées) :
+Résultats de l’audit réalisé dans le notebook du projet :
 
 | Contrôle | Résultat |
 | --- | --- |
@@ -140,11 +104,11 @@ Résultats vérifiés dans `MACHINEL.ipynb` (cellules exécutées) :
 
 - Les données sont **propres** : aucune imputation ni suppression de doublon n'est nécessaire. Le fichier peut être consommé directement après application du schéma de colonnes.
 - Le **déséquilibre modéré** (37 % de malins) ne justifie pas de rééchantillonnage agressif, mais impose la **stratification** de tous les découpages et un reporting par classe (sensibilité, spécificité, F1, AUC).
-- Les **valeurs atypiques sont conservées** : il s'agit de mesures réelles, souvent élevées sur les variables `_se` (`area_se` : 65 valeurs atypiques, `radius_se` et `perimeter_se` : 38 chacune) ou `area_worst` (35). Les supprimer reviendrait à retirer des cas cliniques potentiellement malins ou à forte variabilité, et fausserait l'estimation de performance. Leur effet est de toute façon atténué par la standardisation et la régularisation dans les modèles.
+- Les **valeurs atypiques sont conservées** : il s'agit de mesures réelles, souvent élevées sur les variables `_se` (`area_se` : 65 valeurs atypiques, `radius_se` et `perimeter_se` : 38 chacune) ou `area_worst` (35). Les supprimer reviendrait à retirer des cas cliniques potentiellement malins ou à forte variabilité, et fausserait l'estimation de performance. La standardisation met les échelles en cohérence, mais reste sensible aux valeurs atypiques ; la régularisation et les arbres peuvent aider à limiter certains effets.
 
-### 2.4 Analyse exploratoire : ce qu'il faut retenir
+### 1.8 Analyse exploratoire : ce qu'il faut retenir
 
-1. **Hétérogénéité des échelles.** `area_mean` varie de 143,5 à 2 501 (moyenne 654,9) tandis que `smoothness_mean` varie de 0,05 à 0,16. Sans normalisation, les variables d'aire domineraient les distances et les gradients. **La standardisation (`StandardScaler`) est donc obligatoire** pour les modèles linéaires, le SVM, le KNN et l'ANN.
+1. **Hétérogénéité des échelles.** `area_mean` varie de 143,5 à 2 501 (moyenne 654,9) tandis que `smoothness_mean` varie de 0,05 à 0,16. Sans normalisation, les variables d'aire domineraient les distances et les gradients. **La standardisation (`StandardScaler`) est donc retenue** pour les modèles linéaires, le SVM, le KNN et l'ANN.
 2. **Associations avec le diagnostic.** Les corrélations (encodage `B` = 0, `M` = 1) les plus fortes sont :
 
    | Variable | r avec le diagnostic | Moyenne bénin | Moyenne malin |
@@ -157,33 +121,100 @@ Résultats vérifiés dans `MACHINEL.ipynb` (cellules exécutées) :
    | `area_worst` | 0,734 | 558,90 | 1 422,29 |
 
    Les cas malins présentent des noyaux plus grands et plus irréguliers. Il s'agit d'associations, pas de relations causales.
-3. **Chevauchement et colinéarité.** Le nuage `radius_mean × texture_mean` montre un recouvrement partiel des classes : une seule variable ne suffit pas. Les variables géométriques (`radius`, `perimeter`, `area`) sont fortement corrélées entre elles ; c'est pourquoi des modèles régularisés et des ensembles sont pertinents.
-4. **Aucune variable inutile manifeste.** Les corrélations les plus faibles avec la cible sont `texture_se` (−0,008), `symmetry_se` (−0,007) et `fractal_dimension_mean` (−0,013), mais elles peuvent contribuer en combinaison : elles sont conservées pour la reproduction et la comparaison avec l'article. Une sélection de variables est testée comme candidat d'optimisation.
+3. **Chevauchement et colinéarité.** Le chevauchement visible dans les distributions des variables indique un recouvrement partiel des classes : une seule variable ne suffit pas. Les variables géométriques (`radius`, `perimeter`, `area`) sont fortement corrélées entre elles ; c'est pourquoi des modèles régularisés et des ensembles sont pertinents.
+4. **Aucune variable inutile manifeste.** Les corrélations les plus faibles avec la cible sont `texture_se` (−0,008), `symmetry_se` (−0,007) et `fractal_dimension_mean` (−0,013), mais elles peuvent contribuer en combinaison : elles sont conservées pour la reproduction et la comparaison avec l'article. Aucune sélection de variables n’est appliquée dans le protocole final.
 
-### 2.5 Préparation des données et prévention de la fuite
+### 1.9 Préparation des données et prévention de la fuite
 
-Pipeline appliqué de façon identique dans `IANN_optimisation.ipynb` :
+Le fichier sans en-tête est chargé avec `pd.read_csv` et les noms de colonnes sont spécifiés. L'identifiant est exclu de X et la cible `diagnosis` est codée B = 0 et M = 1.
 
-1. **Chargement avec schéma explicite** : `pd.read_csv("wdbc.data", header=None, names=columns)` ; vérification de la présence du fichier ; dimensions et répartition des classes affichées.
-2. **Séparation cible / variables** : `X = df.drop(columns=["id", "diagnosis"])` (30 colonnes), `y = (df["diagnosis"] == "M").astype(int)` (`0` = bénin, `1` = malin). `id` n'entre jamais dans `X`.
-3. **Standardisation dans un pipeline** :
-   ```python
-   make_pipeline(StandardScaler(), MLPClassifier(...))
-   ```
-   `StandardScaler` est ajusté **uniquement sur le pli d'entraînement** à chaque `fit`, puis appliqué au pli de validation/test. Il n'y a donc aucun centrage-réduction calculé sur l'ensemble des données avant découpage (pas de fuite de moyenne/variance).
-4. **Stratification systématique** :
-   - reproduction : `train_test_split(..., stratify=y, random_state=seed)` pour chaque découpage 70/15/15 (30 graines) ;
-   - validation croisée : `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)` ;
-   - sélection de modèles : `RepeatedStratifiedKFold(n_splits=10, n_repeats=5, random_state=42)`.
-5. **Reproductibilité** : graine fixée (`SEED = 42`), nombres de graines explicités, aucune opération aléatoire non contrôlée. Le notebook `IANN_optimisation.ipynb` est exécuté de bout en bout et produit `resultats_comparaison.csv`.
-6. **Absence de prétraitement appris sur tout le dataset** : pas de sélection de variables ni de réduction de dimension ajustée avant la CV ; les candidats qui en utilisent (ex. `SelectKBest`) l'intègrent dans leur pipeline.
-7. **Pas de suppression d'outliers, pas de rééchantillonnage** : décision justifiée en 2.3 ; la stratification suffit au déséquilibre modéré.
+Le découpage est stratifié avec `random_state=42` :
 
-### 2.6 Conclusion de la préparation
+| Ensemble | Proportion visée | Effectif | Bénins | Malins |
+| --- | ---: | ---: | ---: | ---: |
+| Entraînement | 70 % | 398 | 250 | 148 |
+| Validation | 15 % | 85 | 53 | 32 |
+| Test | 15 % | 86 | 54 | 32 |
+| Total | 100 % | 569 | 357 | 212 |
 
-Le jeu WDBC est **propre, complet et exploitable sans imputation** : 569 observations, 30 variables réelles, aucune valeur manquante ni doublon, déséquilibre modéré (62,74 % / 37,26 %). L'EDA met en évidence des échelles très hétérogènes et des associations fortes avec le diagnostic, ce qui impose une **standardisation dans un pipeline** et des **découpages stratifiés**. Ces choix garantissent une évaluation sans fuite, condition indispensable pour juger honnêtement l'écart entre le 98,8 % annoncé par l'article et la performance réellement reproductible.
+La stratification conserve approximativement la proportion des classes dans chaque ensemble. Le jeu d'entraînement sert à apprendre les poids ou les paramètres des modèles, la validation à choisir les réglages et le test à mesurer la performance finale sur les mêmes 86 observations.
 
----
+La standardisation est calculée avec la formule $z = (x - \mu_{train}) / \sigma_{train}$. Les moyennes et écarts-types proviennent exclusivement du train :
+
+```python
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_val_scaled = scaler.transform(X_val)
+X_test_scaled = scaler.transform(X_test)
+```
+
+Les ensembles de validation et de test ne contribuent donc pas à l'apprentissage du scaler. Les modèles ANN, SVM et KNN sont réglés sur une validation simple ; la forêt et XGBoost utilisent une validation croisée stratifiée à 5 plis sur le train. Pour une isolation stricte des plis internes, la standardisation devrait également être ajustée à l'intérieur de chaque pli via un pipeline ; dans l'implémentation actuelle, les modèles d'arbres reçoivent le train déjà standardisé. Le test externe au train reste exclu de ce prétraitement.
+
+### 1.10 Conclusion de la préparation
+
+Les 569 observations sont exploitables sans imputation, suppression de doublons ni rééchantillonnage. Toutes les variables explicatives sont conservées. Le protocole final repose sur un découpage commun 70/15/15 et une graine fixe ; il ne s'agit pas des anciennes expériences de validation croisée répétée ou de vote.
+
+
+## 2. Le réseau de neurones artificiels (ANN)
+
+### 2.1 Architecture et apprentissage
+
+Le modèle de référence s'inspire de l'architecture de l'article. Il est implémenté avec `MLPClassifier` de scikit-learn.
+
+| Couche | Nombre de neurones | Rôle |
+| --- | ---: | --- |
+| Entrée | 30 | Recevoir les caractéristiques numériques standardisées |
+| Couche cachée | 15 | Apprendre les relations non linéaires avec une activation sigmoïde |
+| Sortie | 1 | Produire un score de probabilité associé à la classe maligne |
+
+La fonction sigmoïde est $\sigma(z) = 1/(1+e^{-z})$. Le réseau calcule des sommes pondérées, produit une prédiction, mesure l'erreur par l'entropie croisée et ajuste ses poids par rétropropagation et optimisation Adam. Une epoch correspond à un passage sur les données d'entraînement. Le seuil de décision binaire usuel est 0,5.
+
+### 2.2 ANN initial
+
+```python
+ann = MLPClassifier(hidden_layer_sizes=(15,), activation="logistic",
+                    max_iter=2000, random_state=SEED)
+ann.fit(X_train_scaled, y_train)
+```
+
+| Indicateur | Valeur observée |
+| --- | ---: |
+| Epochs | 489 |
+| Perte initiale | 0,796 |
+| Perte finale | 0,071 |
+| Accuracy train | 98,24 % |
+| Accuracy validation | 97,65 % |
+| Recall validation | 93,75 % |
+
+La courbe de loss diminue puis se stabilise, ce qui indique une convergence de l'entraînement. L'écart train/validation est de 0,59 point. Cela ne prouve pas l'absence de surapprentissage, mais aucun écart important n'apparaît sur cette partition. Sur la validation, deux cas malins sont manqués et aucun cas bénin n'est faussement classé malin.
+
+### 2.3 Choix des hyperparamètres
+
+Un balayage de 66 configurations est réalisé sur les variables suivantes :
+
+| Hyperparamètre | Valeurs |
+| --- | --- |
+| Neurones cachés | 10 à 20 |
+| Fonction d'activation | logistic, relu, tanh |
+| Learning rate | 0,001 ; 0,01 |
+
+La configuration retenue dans le notebook est 15 neurones, activation logistique, learning rate 0,001. Les configurations sont classées selon l'accuracy et l'AUC de validation, puis la taille du réseau. La validation est utilisée pour ce choix, pas le test.
+
+### 2.4 Early stopping
+
+Le réseau expérimental avec early stopping (`validation_fraction=0.15`, `n_iter_no_change=20`) est entraîné sur le train et comparé sur la validation commune.
+
+| Modèle | Epochs | Accuracy sur validation |
+| --- | ---: | ---: |
+| ANN initial | 489 | 97,65 % |
+| ANN avec early stopping | 39 | 97,65 % |
+
+L'early stopping réduit fortement le nombre d'epochs, sans différence d'accuracy observée sur la validation. Il constitue une expérience complémentaire ; l'objet ANN initial est celui réutilisé dans la comparaison finale.
+
+### 2.5 Synthèse
+
+L'ANN à 15 neurones est une référence pertinente. Le nombre de neurones est ensuite étudié avec Taguchi, conjointement avec d'autres facteurs. La performance finale du réseau sera calculée en partie 5.
+
 
 ## 3. La méthode de Taguchi
 
@@ -199,7 +230,7 @@ Un plan de Taguchi teste un **tableau orthogonal** : chaque niveau de chaque fac
 
 Pour mesurer la robustesse, chaque essai est répété avec 5 graines d'initialisation (42, 7, 13, 21, 99). Le critère est le rapport signal/bruit « plus grand = mieux » calculé sur l'accuracy de validation.
 
-Le tableau $L_{21}(2^{20})$ de l'article ne correspond pas à ce protocole. Il comporte 20 colonnes pour un seul facteur annoncé, chaque ligne n'active qu'une colonne, et les résultats publiés sont un balayage de 10 à 20 neurones sur 4 découpages. L'article a donc cherché un seul hyperparamètre de façon exhaustive, sans plan orthogonal.
+Le tableau $L_{21}(2^{20})$ de l'article ne correspond pas à ce protocole. Il comporte 20 colonnes pour un seul facteur annoncé, chaque ligne n'active qu'une colonne, et les résultats publiés sont un balayage de 10 à 20 neurones sur 4 découpages. Dans notre lecture, ce tableau publié s'apparente davantage à un balayage du nombre de neurones ; nous choisissons un plan L9 équilibré à plusieurs facteurs.
 
 ### 3.3 Plan L9 utilisé
 
@@ -212,7 +243,28 @@ Quatre facteurs sont réglés, chacun à 3 niveaux :
 | Learning rate | 0,001 | 0,005 | 0,01 |
 | Alpha (L2) | 0,0001 | 0,001 | 0,01 |
 
-Le tableau **L9(3^4)** demande 9 essais, contre 81 combinaisons pour un plan complet. Chaque niveau apparaît exactement 3 fois. Les 9 essais, répétés 5 fois, représentent 45 entraînements, contre 66 pour le grid search de la partie 2.
+Le tableau **L9(3^4)** demande 9 essais, contre 81 combinaisons pour un plan complet. Chaque niveau apparaît exactement 3 fois. Les 9 essais, répétés 5 fois, représentent 45 entraînements, contre 66 pour le balayage de la partie 2. La comparaison du coût est indicative, car les facteurs et les niveaux diffèrent. Le modèle final et les essais de confirmation constituent des entraînements supplémentaires.
+
+
+Les neuf configurations du plan sont codées comme suit (les chiffres indiquent les niveaux définis dans le tableau précédent) :
+
+| Essai | Neurones | Activation | Learning rate | Alpha |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 | 1 | 1 |
+| 2 | 1 | 2 | 2 | 2 |
+| 3 | 1 | 3 | 3 | 3 |
+| 4 | 2 | 1 | 2 | 3 |
+| 5 | 2 | 2 | 3 | 1 |
+| 6 | 2 | 3 | 1 | 2 |
+| 7 | 3 | 1 | 3 | 2 |
+| 8 | 3 | 2 | 1 | 3 |
+| 9 | 3 | 3 | 2 | 1 |
+
+Pour chaque essai, les cinq accuracies de validation sont exprimées sous forme de proportions $a_i$. Le rapport signal/bruit « plus grand = mieux » est :
+
+$$S/N = -10\log_{10}\left(\frac{1}{5}\sum_{i=1}^{5}\frac{1}{a_i^2}\right).$$
+
+Un rapport plus élevé favorise les réglages qui produisent des valeurs élevées et stables dans les cinq répétitions.
 
 ### 3.4 Résultats
 
@@ -237,21 +289,19 @@ La combinaison des meilleurs niveaux est donc **10 neurones, sigmoïde, learning
 | Article / grid search : 15 neurones, sigmoïde, 0,001 | 97,65 % | 93,75 % | 0,9971 |
 | Pire essai L9 | 95,76 % | 88,75 % | 0,9936 |
 
-Le réglage Taguchi et le réglage de l'article ont la même accuracy et le même recall sur la validation. L'AUC de l'article est très légèrement supérieure. Le pire essai du plan est à la fois moins précis et moins stable.
+Le réglage Taguchi et le réglage de l'article ont la même accuracy et le même recall sur la validation. L'AUC moyenne du réseau de référence à 15 neurones est très légèrement supérieure. Le pire essai du plan est à la fois moins précis et moins stable.
 
 ### 3.6 Conclusion de la partie Taguchi
 
-Taguchi ne bat pas l'article sur WDBC. Il retrouve le même niveau d'accuracy avec moins d'essais, et il montre que le learning rate 0,001 et la sigmoïde sont les choix robustes. Entre 10 et 15 neurones, l'accuracy ne change pas : 15 reste défendable si l'on départage par l'AUC, 10 si l'on préfère le réseau le plus petit.
+Sur la validation étudiée, Taguchi retrouve le même niveau d'accuracy avec moins de configurations. Le learning rate 0,001 et la sigmoïde sont les choix les plus favorables dans le plan testé. Entre 10 et 15 neurones, l'accuracy ne change pas : 15 reste défendable si l'on départage par l'AUC, 10 si l'on préfère le réseau le plus petit.
 
 Le réglage retenu par cette partie est conservé pour l'évaluation finale. Limite : la validation ne contient que 85 patientes, donc une erreur déplace l'accuracy d'environ 1,2 point. La partie 5 devra confirmer ces réglages sur le test, sans les modifier.
 
----
-
-## 4. Autres modèles : SVM et KNN (Zied)
+## 4. Autres modèles de classification
 
 ### 4.1 Rôle de cette partie
 
-Pour situer les performances de l'ANN (partie 2) et de son optimisation par Taguchi (partie 3), nous évaluons deux classifieurs classiques sur les **mêmes données standardisées** (`X_train_scaled`, `X_val_scaled`, `X_test_scaled`, découpage stratifié 70/15/15 avec `SEED = 42`) : **SVM** et **KNN**.
+Pour situer les performances de l'ANN (partie 2) et de son optimisation par Taguchi (partie 3), nous évaluons quatre classifieurs complémentaires sur les **mêmes données standardisées** (`X_train_scaled`, `X_val_scaled`, `X_test_scaled`, découpage stratifié 70/15/15 avec `SEED = 42`) : **SVM**, **KNN**, **Random Forest** et **XGBoost**.
 
 ### 4.2 Support Vector Machine (SVM)
 
@@ -286,4 +336,170 @@ Le classifieur KNN attribue la classe majoritaire des $k$ plus proches voisins d
 | `SVM (linear, C=0.1)` | 97,65 % | **98,84 %** | **98,41 %** | **96,88 %** |
 | `KNN (k=3, uniform, euclidean)` | 96,47 % | 95,35 % | 93,33 % | 87,50 % |
 
-Le SVM linéaire surpasse nettement KNN sur ce jeu de données (en particulier sur le recall malin : 96,88 % contre 87,50 %), confirmant qu'après standardisation des 30 variables, les classes sont très bien séparées linéairement. Les objets `best_svm`, `best_knn` et `resultats_svm_knn` sont prêts pour la suite de la partie 4 (Random Forest et XGBoost) et la comparaison finale en partie 5.
+Le SVM linéaire surpasse nettement KNN sur ce jeu de données (en particulier sur le recall malin : 96,88 % contre 87,50 %), ce qui indique une bonne séparation par le SVM linéaire sur ce découpage. Les objets `best_svm`, `best_knn` et `resultats_svm_knn` sont prêts pour la suite de la partie 4 (Random Forest et XGBoost) et la comparaison finale en partie 5.
+
+### 4.5 Random Forest
+
+Random Forest combine plusieurs arbres de décision entraînés sur des échantillons et sous-ensembles de variables aléatoires. La prédiction résulte du vote de l'ensemble. Cette diversité vise à limiter la variance d'un arbre individuel.
+
+| Hyperparamètre | Candidats |
+| --- | --- |
+| Nombre d'arbres | 100, 300 |
+| Profondeur maximale | None, 5, 10 |
+| Variables considérées à chaque séparation | sqrt, log2 |
+
+La recherche `GridSearchCV` avec validation croisée stratifiée à 5 plis sélectionne **300 arbres, profondeur non limitée et max_features=sqrt**. Le score moyen de CV rapporté par le notebook est 94,72 %.
+
+| Jeu | Accuracy | F1-score | Recall |
+| --- | ---: | ---: | ---: |
+| Validation | 96,47 % | 95,08 % | 90,62 % |
+| Test | 98,84 % | 98,41 % | 96,88 % |
+
+Sur le test, la forêt commet un faux négatif et aucun faux positif.
+
+### 4.6 XGBoost
+
+XGBoost est un algorithme de gradient boosting qui construit des arbres successifs pour réduire l'erreur du modèle courant. Il combine les contributions des arbres et utilise des mécanismes de régularisation.
+
+| Hyperparamètre | Candidats |
+| --- | --- |
+| Nombre d'arbres | 100, 300 |
+| Profondeur | 2, 3, 5 |
+| Learning rate | 0,05 ; 0,1 |
+
+La recherche à 5 plis retient **300 arbres, profondeur 5 et learning rate 0,05**. Le score moyen de CV rapporté est 95,47 %.
+
+| Jeu | Accuracy | F1-score | Recall |
+| --- | ---: | ---: | ---: |
+| Validation | 97,65 % | 96,77 % | 93,75 % |
+| Test | 98,84 % | 98,41 % | 96,88 % |
+
+XGBoost commet lui aussi un faux négatif et aucun faux positif.
+
+### 4.7 Importance des variables
+
+Les importances calculées par les deux modèles d'arbres mettent en avant notamment `perimeter_worst`, `concave_points_mean`, `radius_worst` et d'autres caractéristiques de taille ou de forme des noyaux. Les importances ne sont pas des preuves de causalité, et leur répartition peut varier à cause des corrélations entre variables et de la définition de l'importance propre à chaque modèle.
+
+Les quatre modèles sont prêts à être comparés à l'ANN initial et à l'ANN optimisé sur le même test.
+
+
+## 5. Évaluation et comparaison des résultats — Nouha
+
+### 5.1 Protocole d'évaluation
+
+La comparaison réutilise les six objets entraînés dans les parties précédentes : `ann`, `ann_taguchi`, `best_svm`, `best_knn`, `best_rf` et `best_xgb`. Aucune modification des hyperparamètres n'est effectuée après consultation des résultats sur le test. Les six modèles prédisent les mêmes 86 observations : 54 bénignes et 32 malignes.
+
+### 5.2 Métriques
+
+La classe positive est M (1). Une matrice de confusion est définie comme suit :
+
+| Classe réelle / classe prédite | Bénigne (B = 0) | Maligne (M = 1) |
+| --- | --- | --- |
+| Bénigne | Vrai négatif (VN) | Faux positif (FP) |
+| Maligne | Faux négatif (FN) | Vrai positif (VP) |
+
+| Métrique | Formule / définition | Rôle |
+| --- | --- | --- |
+| Accuracy | (VP + VN) / total | Proportion de bonnes prédictions |
+| Précision | VP / (VP + FP) | Fiabilité des prédictions malignes |
+| Recall / sensibilité | VP / (VP + FN) | Proportion de cas malins détectés |
+| Spécificité | VN / (VN + FP) | Proportion de cas bénins reconnus |
+| F1-score | 2 × précision × rappel / (précision + rappel) | Compromis entre précision et rappel |
+| ROC-AUC | Aire sous la courbe ROC | Capacité de discrimination sur l'ensemble des seuils |
+
+Le recall malin est prioritaire pour notre analyse. Les métriques sont calculées avec scikit-learn, et l'AUC utilise les probabilités de la classe 1 ou le score de décision du SVM.
+
+### 5.3 Résultats sur la validation
+
+Pour distinguer les candidats avant la comparaison du test, on privilégie le rappel de la classe maligne, puis l'accuracy et l'AUC de validation.
+
+| Modèle | Accuracy validation | Recall validation | AUC validation |
+| --- | ---: | ---: | ---: |
+| ANN initial (15) | 97,65 % | 93,75 % | 0,9976 |
+| ANN Taguchi | 97,65 % | 93,75 % | 0,9965 |
+| SVM | 97,65 % | 93,75 % | 0,9953 |
+| XGBoost | 97,65 % | 93,75 % | 0,9917 |
+| Random Forest | 96,47 % | 90,62 % | 0,9935 |
+| KNN | 96,47 % | 90,62 % | 0,9652 |
+
+L'ANN initial est le premier candidat selon ce classement, avec une AUC de validation de 0,9976. L'ANN Taguchi présente la même accuracy et le même recall, avec une AUC légèrement inférieure.
+
+### 5.4 Résultats sur le test
+
+| Modèle | Accuracy | Précision | Rappel malin | Spécificité | F1 | AUC | FN | FP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ANN initial (15) | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 1,0000 | 0 | 0 |
+| ANN Taguchi | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 1,0000 | 0 | 0 |
+| SVM | 98,84 % | 100,00 % | 96,88 % | 100,00 % | 98,41 % | 1,0000 | 1 | 0 |
+| KNN | 95,35 % | 100,00 % | 87,50 % | 100,00 % | 93,33 % | 0,9988 | 4 | 0 |
+| Random Forest | 98,84 % | 100,00 % | 96,88 % | 100,00 % | 98,41 % | 0,9988 | 1 | 0 |
+| XGBoost | 98,84 % | 100,00 % | 96,88 % | 100,00 % | 98,41 % | 1,0000 | 1 | 0 |
+
+Les deux ANN ont correctement classé 86 observations sur 86. Le SVM, la forêt et XGBoost ont correctement classé 85 observations sur 86. KNN en a correctement classé 82 sur 86. Tous les modèles ont une précision et une spécificité de 100 % car aucun faux positif n'a été observé. En revanche, leur sensibilité diffère : KNN détecte 28/32 cas malins alors que les deux ANN détectent les 32.
+
+### 5.5 Matrices de confusion et erreurs
+
+| Modèle | Matrice (lignes réelles, colonnes prédites B/M) | FN | FP |
+| --- | --- | ---: | ---: |
+| ANN initial | [[54, 0], [0, 32]] | 0 | 0 |
+| ANN Taguchi | [[54, 0], [0, 32]] | 0 | 0 |
+| SVM | [[54, 0], [1, 31]] | 1 | 0 |
+| KNN | [[54, 0], [4, 28]] | 4 | 0 |
+| Random Forest | [[54, 0], [1, 31]] | 1 | 0 |
+| XGBoost | [[54, 0], [1, 31]] | 1 | 0 |
+
+KNN est le modèle qui manque le plus de cas malins sur cette partition. Les ANN n'en manquent aucun sur le test observé, bien qu'ils en aient manqué deux sur la validation.
+
+### 5.6 Analyse des courbes ROC et AUC
+
+Les courbes ROC représentent la sensibilité en fonction du taux de faux positifs lorsque le seuil de décision varie. Une courbe proche du coin supérieur gauche traduit une meilleure discrimination. Toutes les AUC observées sur le test sont très élevées, entre 0,9988 et 1.
+
+Le SVM et XGBoost ont une AUC égale à 1 mais une accuracy inférieure à 100 %. Il n'y a pas de contradiction : l'AUC évalue le classement des scores sur plusieurs seuils, tandis que l'accuracy et le recall sont calculés au seuil de décision utilisé. L'AUC ne démontre pas non plus la calibration des probabilités.
+
+### 5.7 Comparaison ANN initial / ANN Taguchi et article
+
+| Critère | ANN initial | ANN Taguchi |
+| --- | ---: | ---: |
+| Neurones cachés | 15 | 10 |
+| Paramètres (poids et biais) | 481 | 321 |
+| Accuracy validation | 97,65 % | 97,65 % |
+| Accuracy test | 100 % | 100 % |
+| Recall test | 100 % | 100 % |
+| F1 test | 100 % | 100 % |
+
+Pour une architecture 30 → h → 1, le nombre de paramètres est 30h + h + h + 1 = 32h + 1. Taguchi permet de réduire le nombre de paramètres d’environ 33,3 %, sans perte d'accuracy observée sur cette partition. Il n'améliore pas l'accuracy par rapport à l'ANN initial sur ce test ; son intérêt ici est la compacité du réseau.
+
+| Méthode | Accuracy rapportée/observée | Contexte |
+| --- | ---: | --- |
+| Article de Rahman et al. (2021) | 98,8 % | Protocole publié |
+| ANN initial | 100 % | Test commun, 86 observations |
+| ANN Taguchi | 100 % | Test commun, 86 observations |
+
+Le score local est supérieur de 1,2 point à celui rapporté dans l'article. Cette différence ne suffit pas à démontrer une supériorité robuste : les partitions, les implémentations et les procédures de sélection diffèrent.
+
+### 5.8 Discussion, limites et perspectives
+
+Les ANN arrivent ex æquo sur le test. Si le classement de validation selon rappel, accuracy puis AUC est le critère de sélection, l'ANN initial arrive en premier. Si l'on souhaite réduire la complexité à performance observée comparable, l'ANN Taguchi est une alternative compacte à étudier.
+
+Les limites principales sont :
+
+- La taille du test est limitée : une erreur supplémentaire modifie l'accuracy d'environ 1,16 point et un cas malin manqué modifie le recall d'environ 3,13 points.
+- Le test a déjà été consulté dans la partie consacrée aux autres modèles. Le classement sur ce test est donc descriptif, pas une estimation indépendante de la performance après sélection.
+- Les stratégies de recherche d'hyperparamètres diffèrent (validation simple et CV à 5 plis).
+- Les graines de Taguchi mesurent la variabilité liée à l'initialisation sur un même découpage, pas la stabilité sur de nouveaux échantillons.
+- La cohorte WDBC ne permet pas à elle seule de démontrer une validité clinique. Une validation interne imbriquée, des données externes, une analyse de calibration et des intervalles d'incertitude sont des perspectives.
+
+## Conclusion générale
+
+Ce projet a permis de mettre en pratique une démarche de classification supervisée binaire sur le jeu WDBC, depuis l'exploration des données jusqu'à la comparaison de six algorithmes. Les résultats montrent l'intérêt des réseaux de neurones pour ce découpage et l'apport de Taguchi en termes de réduction de la complexité : le réseau à 10 neurones atteint les mêmes métriques de test que le réseau initial à 15 neurones avec environ un tiers de paramètres en moins. Parmi les quatre autres modèles, le SVM, Random Forest et XGBoost obtiennent 98,84 % d'accuracy, contre 95,35 % pour KNN.
+
+Les résultats soutiennent les hypothèses H1 et H2 dans le cadre expérimental étudié ; H3 n'est pas confirmée en termes d'accuracy sur le test observé. Le score de 100 % ne doit pas être généralisé. Une démarche future pourrait confirmer ces observations sur des partitions indépendantes et évaluer la robustesse des modèles.
+
+## Références et ressources
+
+1. Rahman, M. A., Muniyandi, R. C., Albashish, D., Rahman, M. M. & Usman, O. L. (2021). *Artificial neural network with Taguchi method for robust classification model to improve classification accuracy of breast cancer*. PeerJ Computer Science, 7:e344. https://doi.org/10.7717/peerj-cs.344 — https://pmc.ncbi.nlm.nih.gov/articles/PMC7924699/
+2. Wolberg, W., Mangasarian, O., Street, N. & Street, W. (1993). *Breast Cancer Wisconsin (Diagnostic)*. UCI Machine Learning Repository. https://doi.org/10.24432/C5DW2B
+3. Notebook du projet : `IANN_optimisation_complete.ipynb` ; données : `wdbc.data` et `wdbc.names` ; résultats du test : `resultats_evaluation_finale.csv`.
+
+Les graphiques d'exploration, courbes d'apprentissage, effets Taguchi, matrices de confusion, courbes ROC et tableaux comparatifs sont générés dans le notebook. Le rapport s'appuie sur les résultats de cette version exécutée, et non sur le CSV historique d'un protocole différent.
+
